@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net"
@@ -22,6 +23,8 @@ func env(k, d string) string {
 }
 
 func main() {
+	listeners := newHTTPGroup()
+	defer listeners.stop()
 	health := env("XBDNS_HEALTH", "127.0.0.1:5354")
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
 		r, err := http.Get("http://" + health + "/healthz")
@@ -49,7 +52,13 @@ func main() {
 		fmt.Fprintf(w, "queries %d\nanswered %d\nnxdomain %d\nrefused %d\nformerr %d\ndropped %d\nrate_limited %d\n",
 			c.Queries.Load(), c.Answered.Load(), c.NXDomain.Load(), c.Refused.Load(), c.FormErr.Load(), c.Dropped.Load(), c.RateLimited.Load())
 	})
-	go func() { log.Fatal(http.ListenAndServe(health, mux)) }()
+	listeners.listen(&http.Server{Addr: health, Handler: mux})
 	log.Printf("xb-dns up: %s, %d names", conn.LocalAddr(), len(t))
-	log.Fatal(s.Serve(conn))
+	go func() {
+		if err := s.Serve(conn); listeners.ctx.Err() == nil {
+			log.Fatalf("DNS listener stopped: %v", err)
+		}
+	}()
+	context.AfterFunc(listeners.ctx, func() { _ = conn.Close() })
+	listeners.wait()
 }

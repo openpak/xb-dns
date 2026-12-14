@@ -3,6 +3,10 @@
 Generated from git history on 2026-11-04. `git log` stays the source
 of truth; this file is the readable summary.
 
+## v0.1.36 — 2026-12-14
+
+- Handle termination during service restarts. Close the DNS socket and drain the health listener on termination.
+
 ## v0.1.35 — 2026-11-04
 
 - docs: README + protocol + deploy only; PRDs move to openpak/prds
